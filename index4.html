@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>Cafe Web - Admin & Guest</title>
+<style>
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f2e9e1; margin:0; padding:0; }
+.container { max-width:750px; margin:20px auto; background:#fff; padding:40px; border-radius:15px; box-shadow:0 4px 20px rgba(0,0,0,0.3);}
+h1 { text-align:center; color:#5a3e36; font-size:48px; margin-bottom:40px; }
+h2 { text-align:center; color:#5a3e36; font-size:36px; margin-bottom:25px; }
+button { padding:18px 30px; margin:10px; font-size:26px; cursor:pointer; border:none; border-radius:15px; transition:0.3s; }
+button:hover { transform: scale(1.05); }
+.btn-category { width:100%; background:#8B4513; color:#fff; font-weight:bold; }
+.btn-type { width:48%; background:#D2691E; color:#fff; font-weight:bold; }
+.drink { display:flex; align-items:center; margin:15px 0; background:#f7f2f0; padding:15px; border-radius:12px; box-shadow:0 3px 7px rgba(0,0,0,0.15);}
+.drink img { width:250px; height:250px; object-fit:cover; margin-right:20px; border-radius:12px; cursor:pointer; }
+.drink span { font-size:28px; }
+#drinksList { margin-top:30px; max-height:450px; overflow-y:auto; }
+.popup { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+        background: #fff; padding: 30px; border-radius: 20px; box-shadow:0 6px 25px rgba(0,0,0,0.5); z-index:1000; text-align:center; display:none; max-width:95%; width:550px; }
+.popup img { width:300px; height:300px; object-fit:cover; border-radius:12px; margin-top:15px; cursor:default; }
+.popup button { margin-top:20px; background:#8B0000; color:#fff; padding:15px 25px; font-size:22px; border-radius:10px; }
+#popupBg { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.4); z-index:999; display:none; }
+textarea { width:100%; margin-top:15px; font-size:20px; padding:10px; border-radius:10px; resize:none; }
+input { font-size:22px; padding:10px; border-radius:10px; margin:5px 0; }
+</style>
+</head>
+<body>
+<div class="container" id="loginContainer">
+<h1>تسجيل دخول الكافيه</h1>
+<input type="text" id="username" placeholder="اسم المستخدم"><br>
+<input type="password" id="password" placeholder="كلمة المرور"><br>
+<button onclick="login()">تسجيل دخول Admin</button>
+<button onclick="loginGuest()">دخول كـ Guest</button>
+</div>
+
+<div class="container" id="mainContainer" style="display:none;">
+<h1>قائمة الكافيه</h1>
+<div id="mainMenu"></div>
+
+<div id="subMenu" style="display:none;">
+<h2 id="subTitle"></h2>
+<button class="btn-type" onclick="selectType('Hot')">Hot</button>
+<button class="btn-type" onclick="selectType('Ice')">Ice</button>
+<button class="btn-type" onclick="backToMain()">رجوع</button>
+</div>
+
+<div id="drinksSection" style="display:none;">
+<h2 id="drinksTitle"></h2>
+<div id="adminBtns">
+<button class="btn-type" onclick="addDrink()">أضف مشروب</button>
+<button class="btn-type" onclick="exportMenu()">تصدير القائمة 💾</button>
+<input type="file" id="importFile" style="display:none;" onchange="importMenu(event)">
+<button class="btn-type" onclick="document.getElementById('importFile').click()">استيراد القائمة 📂</button>
+</div>
+<button class="btn-type" onclick="tryYourLuck()">Try Your Luck 🎲</button>
+<button class="btn-type" onclick="backToSubMenu()">رجوع</button>
+<div id="drinksList"></div>
+</div>
+</div>
+
+<div id="popupBg"></div>
+<div class="popup" id="popup">
+<h2 id="popupName"></h2>
+<img id="popupImg" src="">
+<textarea id="popupInfo" placeholder="اكتب معلومات عن المشروب هنا..." rows="5"></textarea>
+<button onclick="saveInfo()">حفظ المعلومات</button>
+<button onclick="closePopup()">إغلاق</button>
+</div>
+
+<script>
+// صور افتراضية Base64 مختصرة للتوضيح
+const defaultImages = {
+  'Latte':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...', 
+  'Dark Mocha':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...', 
+  'Ice Latte':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...'
+};
+
+const menu = {
+  'No Suger': [
+    {name:'Latte', type:'Hot', image:defaultImages['Latte'], info:''},
+    {name:'Dark Mocha', type:'Hot', image:defaultImages['Dark Mocha'], info:''}
+  ],
+  'Suger': [
+    {name:'Ice Latte', type:'Ice', image:defaultImages['Ice Latte'], info:''}
+  ]
+};
+
+let currentCategory = '';
+let currentType = '';
+let currentDrinkIndex = -1;
+let isAdmin = false;
+
+// LocalStorage
+function saveMenu() { localStorage.setItem('cafeMenu', JSON.stringify(menu)); }
+function loadMenu() { 
+  const data = localStorage.getItem('cafeMenu'); 
+  if(data) { 
+    const obj = JSON.parse(data); 
+    for(let cat in obj) menu[cat]=obj[cat]; 
+  }
+}
+
+// تسجيل دخول Admin
+function login(){
+  const user=document.getElementById('username').value;
+  const pass=document.getElementById('password').value;
+  // يوزر وباسورد جديد
+  if(user==='Mmohamed21' && pass==='152126'){
+    isAdmin=true;
+    document.getElementById('loginContainer').style.display='none';
+    document.getElementById('mainContainer').style.display='block';
+    showMainMenu();
+  } else alert('يوزر أو باسورد خاطئ!');
+}
+
+// دخول Guest
+function loginGuest(){
+  isAdmin=false;
+  document.getElementById('loginContainer').style.display='none';
+  document.getElementById('mainContainer').style.display='block';
+  showMainMenu();
+  document.getElementById('adminBtns').style.display='none'; // اخفاء أزرار الأدمن
+}
+
+// القوائم الرئيسية
+function showMainMenu() {
+const mainMenu = document.getElementById('mainMenu');
+mainMenu.innerHTML='';
+for(let cat in menu){
+    const btn=document.createElement('button');
+    btn.textContent=cat;
+    btn.className='btn-category';
+    btn.onclick=()=>showSubMenu(cat);
+    mainMenu.appendChild(btn);
+}
+document.getElementById('mainMenu').style.display='block';
+document.getElementById('subMenu').style.display='none';
+document.getElementById('drinksSection').style.display='none';
+}
+
+// القائمة الفرعية
+function showSubMenu(category){
+currentCategory=category;
+document.getElementById('subTitle').textContent=category;
+document.getElementById('mainMenu').style.display='none';
+document.getElementById('subMenu').style.display='block';
+document.getElementById('drinksSection').style.display='none';
+}
+
+// اختيار Hot/Ice
+function selectType(type){
+currentType=type;
+document.getElementById('drinksTitle').textContent=`${currentCategory} - ${currentType}`;
+showDrinks();
+document.getElementById('subMenu').style.display='none';
+document.getElementById('drinksSection').style.display='block';
+}
+
+// العودة للقائمة الرئيسية
+function backToMain(){ showMainMenu(); }
+// العودة للقائمة الفرعية
+function backToSubMenu(){
+document.getElementById('subMenu').style.display='block';
+document.getElementById('drinksSection').style.display='none';
+}
+
+// عرض المشروبات
+function showDrinks(){
+    const listDiv=document.getElementById('drinksList');
+    listDiv.innerHTML='';
+    const drinks=menu[currentCategory].filter(d=>d.type===currentType);
+    if(drinks.length===0){ 
+        listDiv.innerHTML='<p style="font-size:28px;">لا يوجد مشروبات بعد</p>'; 
+        return; 
+    }
+    drinks.forEach((d,i)=>{
+        const div=document.createElement('div');
+        div.className='drink';
+
+        const img=document.createElement('img'); 
+        img.src=d.image; 
+        img.onclick = ()=>openPopup(i);
+
+        const name=document.createElement('span'); 
+        name.textContent=d.name+' ('+d.type+')';
+
+        // زر الحذف للأدمن فقط
+        if(isAdmin){
+            const delBtn = document.createElement('button');
+            delBtn.textContent='🗑️ حذف';
+            delBtn.style.marginLeft='20px';
+            delBtn.style.fontSize='20px';
+            delBtn.onclick = () => {
+                if(confirm('هل أنت متأكد أنك تريد حذف هذا المشروب؟')){
+                    const allDrinks = menu[currentCategory].filter(dr => dr.type===currentType);
+                    const indexInMenu = menu[currentCategory].indexOf(allDrinks[i]);
+                    if(indexInMenu > -1){
+                        menu[currentCategory].splice(indexInMenu,1);
+                        saveMenu();
+                        showDrinks();
+                    }
+                }
+            };
+            div.appendChild(delBtn);
+        }
+
+        div.appendChild(img); 
+        div.appendChild(name); 
+        listDiv.appendChild(div);
+    });
+}
+
+// إضافة مشروب
+function addDrink(){
+if(!isAdmin) return;
+const name = prompt('ادخل اسم المشروب:'); if(!name) return;
+const fileInput = document.createElement('input'); fileInput.type='file'; fileInput.accept='image/*';
+fileInput.onchange = () => { 
+    const file = fileInput.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => { 
+      menu[currentCategory].push({name:name,type:currentType,image:e.target.result, info:''});
+      saveMenu(); showDrinks();
+    };
+    reader.readAsDataURL(file);
+};
+fileInput.click();
+}
+
+// نافذة المشروب
+function openPopup(index){
+currentDrinkIndex = index;
+const drink = menu[currentCategory].filter(d=>d.type===currentType)[index];
+document.getElementById('popupName').textContent = drink.name;
+document.getElementById('popupImg').src = drink.image;
+document.getElementById('popupInfo').value = drink.info || '';
+document.getElementById('popup').style.display='block';
+document.getElementById('popupBg').style.display='block';
+// ضوابط Admin/Guest
+document.getElementById('popupInfo').disabled = !isAdmin;
+document.querySelector('#popup button').style.display = isAdmin ? 'inline-block' : 'none';
+}
+
+// حفظ معلومات المشروب
+function saveInfo(){
+if(!isAdmin) return;
+const drinks = menu[currentCategory].filter(d=>d.type===currentType);
+if(currentDrinkIndex>=0){
+    drinks[currentDrinkIndex].info = document.getElementById('popupInfo').value;
+    saveMenu(); alert('تم حفظ المعلومات!');
+}
+}
+
+// Try Your Luck
+function tryYourLuck(){
+const drinks = menu[currentCategory].filter(d=>d.type===currentType);
+if(drinks.length===0){ alert('لا يوجد مشروبات في هذه القائمة'); return; }
+const randomDrink = drinks[Math.floor(Math.random()*drinks.length)];
+openPopup(drinks.indexOf(randomDrink));
+}
+
+// تصدير واستيراد
+function exportMenu(){ if(!isAdmin) return;
+    const dataStr = JSON.stringify(menu, null, 2);
+    const blob = new Blob([dataStr], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'cafeMenu.json';
+    a.click();
+    URL.revokeObjectURL(url);
+}
+function importMenu(event){ if(!isAdmin) return;
+    const file = event.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e){
+        try{
+            const imported = JSON.parse(e.target.result);
+            for(let cat in imported) menu[cat] = imported[cat];
+            saveMenu();
+            showMainMenu();
+            alert('تم استيراد القائمة بنجاح!');
+        } catch(err){
+            alert('حدث خطأ أثناء قراءة الملف.');
+        }
+    };
+    reader.readAsText(file);
+}
+
+function closePopup(){ document.getElementById('popup').style.display='none'; document.getElementById('popupBg').style.display='none'; }
+
+loadMenu();
+</script>
+</body>
+</html>
